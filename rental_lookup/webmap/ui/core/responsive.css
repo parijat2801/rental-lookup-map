@@ -1,0 +1,95 @@
+/* --- Mobile: map on top, sidebar below ------------------------------------------- */
+@media (max-width: 820px) {
+    body {
+        display: flex;
+        flex-direction: column;
+        --sidebar-inset: 0px;
+        --sidebar-mobile-peek: 72px;
+    }
+    #map {
+        position: relative;
+        inset: auto;
+        flex: 1 1 50%;
+        height: auto;
+        min-height: 0;
+        width: 100%;
+    }
+    #sidebar {
+        position: relative;
+        top: auto;
+        left: auto;
+        bottom: auto;
+        width: 100%;
+        flex: 1 1 50%;
+        min-height: 0;
+        border: none;
+        border-top: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        box-shadow: none;
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+        transition: none;
+        will-change: auto;
+    }
+    #sidebar::before {
+        content: "";
+        display: block;
+        width: 36px;
+        height: 4px;
+        margin: 8px auto 0;
+        border-radius: 999px;
+        background: var(--border-strong);
+        flex-shrink: 0;
+    }
+    body.sidebar-collapsed #sidebar {
+        flex: 0 0 auto;
+        min-height: var(--sidebar-mobile-peek);
+        overflow: hidden;
+    }
+    body.sidebar-collapsed #map {
+        flex: 1 1 auto;
+    }
+    body.sidebar-collapsed .sidebar-inner > :not(.sidebar-header) {
+        display: none;
+    }
+    body.sidebar-collapsed .sidebar-header {
+        padding-top: 10px;
+        padding-bottom: 10px;
+    }
+    .sidebar-inner {
+        width: 100%;
+        height: auto;
+        flex: 1 1 auto;
+        min-height: 0;
+        flex-shrink: 1;
+    }
+    body.sidebar-collapsed .sidebar-inner {
+        flex: 0 0 auto;
+    }
+    .resize-handle,
+    .shortcuts-button {
+        display: none;
+    }
+    .floating-bar {
+        left: 50%;
+        bottom: calc(50% + 16px);
+        max-width: calc(100vw - 16px);
+        transition: none;
+    }
+    body.sidebar-collapsed .floating-bar {
+        bottom: calc(var(--sidebar-mobile-peek) + 16px);
+    }
+    #detail-card {
+        left: 8px !important;
+        right: 8px;
+        top: auto !important;
+        bottom: 8px;
+        width: auto;
+        max-height: calc(50% - 16px);
+    }
+    body.sidebar-collapsed #detail-card {
+        bottom: calc(var(--sidebar-mobile-peek) + 8px);
+        max-height: calc(100% - var(--sidebar-mobile-peek) - 16px);
+    }
+}
