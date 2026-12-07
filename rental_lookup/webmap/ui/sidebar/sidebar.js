@@ -44,26 +44,34 @@ function syncSidebarCollapseButton() {
     btn.setAttribute("aria-expanded", sidebarCollapsed ? "false" : "true");
     btn.innerHTML = icon(iconName);
 }
+function syncMobilePeekHeight() {
+    if (!isMobileSidebar() || !sidebarCollapsed) return;
+    var panel = byId("sidebar");
+    if (!panel) return;
+    // Measure content height without counting safe-area padding twice.
+    var safe = parseFloat(
+        getComputedStyle(document.body).getPropertyValue("--safe-bottom"),
+    );
+    if (!isFinite(safe)) safe = 0;
+    var peek = Math.max(56, Math.round(panel.scrollHeight - safe));
+    document.documentElement.style.setProperty(
+        "--sidebar-mobile-peek",
+        peek + "px",
+    );
+}
 function applySidebar() {
     var root = document.documentElement.style;
     root.setProperty("--sidebar-open", sidebarWidth + "px");
     root.setProperty("--sidebar", (sidebarCollapsed ? 0 : sidebarWidth) + "px");
     document.body.classList.toggle("sidebar-collapsed", sidebarCollapsed);
     syncSidebarCollapseButton();
-    if (isMobileSidebar() && sidebarCollapsed) {
-        var panel = byId("sidebar");
-        if (panel) {
-            root.setProperty(
-                "--sidebar-mobile-peek",
-                Math.max(56, panel.offsetHeight) + "px",
-            );
-        }
-    }
-    if (typeof map !== "undefined" && map && map.invalidateSize) {
-        requestAnimationFrame(function () {
+    // Measure after layout so the fixed peek bar matches its content.
+    requestAnimationFrame(function () {
+        syncMobilePeekHeight();
+        if (typeof map !== "undefined" && map && map.invalidateSize) {
             map.invalidateSize({ animate: false });
-        });
-    }
+        }
+    });
 }
 // Left edge clearance for map UI (sidebar width + inset); 0 when collapsed or stacked on mobile.
 function sidebarOffset() {
@@ -80,7 +88,13 @@ function toggleSidebar(collapse) {
     applySidebar();
 }
 applySidebar();
-window.addEventListener("resize", syncSidebarCollapseButton);
+window.addEventListener("resize", function () {
+    syncSidebarCollapseButton();
+    syncMobilePeekHeight();
+    if (typeof map !== "undefined" && map && map.invalidateSize) {
+        map.invalidateSize({ animate: false });
+    }
+});
 (function () {
     var handle = byId("sidebar-resize"),
         startX = 0,

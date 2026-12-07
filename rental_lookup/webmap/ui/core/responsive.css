@@ -3,8 +3,12 @@
     body {
         display: flex;
         flex-direction: column;
+        /* dvh avoids the minimized peek sitting under browser chrome / home indicator */
+        height: 100vh;
+        height: 100dvh;
         --sidebar-inset: 0px;
-        --sidebar-mobile-peek: 72px;
+        --sidebar-mobile-peek: 64px;
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
     #map {
         position: relative;
@@ -31,6 +35,7 @@
         transform: none;
         transition: none;
         will-change: auto;
+        padding-bottom: var(--safe-bottom);
     }
     #sidebar::before {
         content: "";
@@ -42,20 +47,40 @@
         background: var(--border-strong);
         flex-shrink: 0;
     }
+    /* Minimized: pin a peek bar to the visible bottom so it can't scroll/clip away */
     body.sidebar-collapsed #sidebar {
-        flex: 0 0 auto;
-        min-height: var(--sidebar-mobile-peek);
-        overflow: hidden;
+        position: fixed;
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        flex: none;
+        height: auto;
+        min-height: calc(var(--sidebar-mobile-peek) + var(--safe-bottom));
+        max-height: none;
+        overflow: visible;
+        z-index: 900;
+        border-top: 1px solid var(--border);
+        border-radius: 16px 16px 0 0;
+        box-shadow: var(--shadow-lg);
+        background: var(--bg);
     }
     body.sidebar-collapsed #map {
         flex: 1 1 auto;
+        height: auto;
+        min-height: 0;
     }
     body.sidebar-collapsed .sidebar-inner > :not(.sidebar-header) {
         display: none;
     }
     body.sidebar-collapsed .sidebar-header {
-        padding-top: 10px;
-        padding-bottom: 10px;
+        padding-top: 8px;
+        padding-bottom: 12px;
+        align-items: center;
+    }
+    body.sidebar-collapsed .sidebar-header .subtitle {
+        display: none;
     }
     .sidebar-inner {
         width: 100%;
@@ -66,6 +91,8 @@
     }
     body.sidebar-collapsed .sidebar-inner {
         flex: 0 0 auto;
+        height: auto;
+        overflow: visible;
     }
     .resize-handle,
     .shortcuts-button {
@@ -78,7 +105,9 @@
         transition: none;
     }
     body.sidebar-collapsed .floating-bar {
-        bottom: calc(var(--sidebar-mobile-peek) + 16px);
+        bottom: calc(
+            var(--sidebar-mobile-peek) + var(--safe-bottom) + 16px
+        );
     }
     #detail-card {
         left: 8px !important;
@@ -89,7 +118,11 @@
         max-height: calc(50% - 16px);
     }
     body.sidebar-collapsed #detail-card {
-        bottom: calc(var(--sidebar-mobile-peek) + 8px);
-        max-height: calc(100% - var(--sidebar-mobile-peek) - 16px);
+        bottom: calc(
+            var(--sidebar-mobile-peek) + var(--safe-bottom) + 8px
+        );
+        max-height: calc(
+            100% - var(--sidebar-mobile-peek) - var(--safe-bottom) - 16px
+        );
     }
 }
