@@ -511,6 +511,109 @@ var WELCOME_RAMP = " .:-=+*#%@";
 var WELCOME_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 var welcomePhotoPx = null;
 var welcomeResizeBound = false;
+// Motion sits on the still. Clouds drift across the sky behind the dome,
+// dithered with the same ramp and gray relief as Vidhana Soudha, and birds
+// glide through the open air. The photograph itself stays untouched.
+var WELCOME_BIRDS = [
+    { speed: 1.5, start: 0.12 },
+    { speed: 2.25, start: 0.55 },
+    { speed: 1.1, start: 0.34 },
+];
+var WELCOME_CLOUDS = [
+    {
+        x: 0.2,
+        y: 0.25,
+        wf: 0.3,
+        hf: 0.33,
+        speed: 0.2,
+        peak: 0.44,
+        puffs: [
+            [-0.36, 0.2, 0.24, 0.34],
+            [-0.18, 0.04, 0.28, 0.48],
+            [0.02, -0.08, 0.3, 0.56],
+            [0.22, 0.04, 0.26, 0.46],
+            [0.38, 0.2, 0.22, 0.32],
+        ],
+    },
+    {
+        x: 0.72,
+        y: 0.16,
+        wf: 0.35,
+        hf: 0.3,
+        speed: 0.14,
+        peak: 0.38,
+        puffs: [
+            [-0.4, 0.18, 0.22, 0.32],
+            [-0.2, 0.02, 0.28, 0.46],
+            [0.02, -0.06, 0.3, 0.52],
+            [0.24, 0.04, 0.26, 0.44],
+            [0.42, 0.18, 0.2, 0.3],
+        ],
+    },
+    {
+        x: 0.88,
+        y: 0.48,
+        wf: 0.26,
+        hf: 0.3,
+        speed: 0.28,
+        peak: 0.42,
+        puffs: [
+            [-0.34, 0.18, 0.24, 0.36],
+            [-0.12, -0.02, 0.3, 0.52],
+            [0.14, 0.02, 0.28, 0.48],
+            [0.34, 0.18, 0.22, 0.34],
+        ],
+    },
+    {
+        x: 0.06,
+        y: 0.56,
+        wf: 0.24,
+        hf: 0.27,
+        speed: 0.24,
+        peak: 0.34,
+        puffs: [
+            [-0.32, 0.18, 0.26, 0.34],
+            [-0.06, 0.0, 0.3, 0.5],
+            [0.18, 0.04, 0.26, 0.44],
+            [0.36, 0.2, 0.2, 0.3],
+        ],
+    },
+    {
+        x: 0.46,
+        y: 0.07,
+        wf: 0.23,
+        hf: 0.21,
+        speed: 0.11,
+        peak: 0.28,
+        puffs: [
+            [-0.3, 0.14, 0.26, 0.36],
+            [0.0, -0.02, 0.32, 0.48],
+            [0.3, 0.14, 0.26, 0.36],
+        ],
+    },
+    {
+        x: 0.34,
+        y: 0.66,
+        wf: 0.21,
+        hf: 0.21,
+        speed: 0.17,
+        peak: 0.28,
+        puffs: [
+            [-0.28, 0.16, 0.28, 0.36],
+            [0.02, 0.0, 0.32, 0.48],
+            [0.3, 0.16, 0.24, 0.34],
+        ],
+    },
+];
+var WELCOME_ASCII_STILL_MS = 700;
+var WELCOME_ASCII_FRAME_MS = 150;
+var welcomeAsciiTimer = null;
+var welcomeAsciiLive = false;
+var welcomeAsciiTick = 0;
+var welcomeAsciiLines = null;
+var welcomeAsciiLevels = null;
+var welcomeAsciiSky = null;
+var welcomeAsciiSkyH = 0;
 function welcomeGridSize() {
     var probe = byId("welcome-ascii");
     var sample = document.createElement("span");
@@ -518,8 +621,9 @@ function welcomeGridSize() {
     probe.appendChild(sample);
     var rect = sample.getBoundingClientRect();
     sample.remove();
+    var lineH = parseFloat(getComputedStyle(probe).lineHeight);
     var charW = rect.width || 3.6;
-    var charH = rect.height || 6;
+    var charH = lineH > 0 ? lineH : rect.height || 6;
     var box = probe.getBoundingClientRect();
     return {
         cols: Math.max(24, Math.floor((box.width || 480) / charW)),
@@ -536,7 +640,163 @@ function welcomePhoto() {
     welcomePhotoPx = px;
     return px;
 }
-function paintWelcomeAscii() {
+function welcomeGrayStep(level) {
+    if (level < 0.04) return 0;
+    if (level < 0.16) return 1;
+    if (level < 0.3) return 2;
+    if (level < 0.46) return 3;
+    if (level < 0.62) return 4;
+    if (level < 0.76) return 5;
+    if (level < 0.88) return 6;
+    if (level < 0.97) return 7;
+    return 8;
+}
+function welcomeDitherChar(level, x, y) {
+    var levels = WELCOME_RAMP.length - 1;
+    var q = Math.floor(level * levels);
+    var threshold = (WELCOME_BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
+    if (level * levels - q > threshold && q < levels) q++;
+    return WELCOME_RAMP.charAt(q);
+}
+function welcomeSkyRows(lines) {
+    var rows = [];
+    var limit = Math.floor(lines.length * 0.62);
+    for (var y = 0; y < limit; y++) {
+        var row = lines[y];
+        var spaces = 0;
+        for (var x = 0; x < row.length; x++)
+            if (row.charAt(x) === " ") spaces++;
+        if (row.length && spaces / row.length >= 0.82) rows.push(y);
+    }
+    return rows;
+}
+function welcomeAsciiBirds(lines, sky, tick, cols) {
+    var marks = {};
+    if (!sky || !sky.length) return marks;
+    for (var b = 0; b < WELCOME_BIRDS.length; b++) {
+        var bird = WELCOME_BIRDS[b];
+        var y = sky[
+            Math.min(
+                sky.length - 1,
+                Math.floor(((b + 0.5) * sky.length) / WELCOME_BIRDS.length),
+            )
+        ];
+        var span = cols + 8;
+        var x = Math.floor((tick * bird.speed + bird.start * span) % span) - 4;
+        if (x < 0 || x >= cols) continue;
+        if (lines[y].charAt(x) !== " ") continue;
+        marks[y * cols + x] = Math.floor(tick / 3 + b) % 2 ? "^" : "v";
+    }
+    return marks;
+}
+function welcomeAsciiClouds(rows, cols, skyH, tick) {
+    var cloudLv = new Uint8Array(rows * cols);
+    if (!skyH) return cloudLv;
+    for (var i = 0; i < WELCOME_CLOUDS.length; i++) {
+        var c = WELCOME_CLOUDS[i];
+        var w = Math.max(16, Math.round(cols * c.wf));
+        var h = Math.max(5, Math.round(skyH * c.hf));
+        var span = cols + w;
+        var cx = ((c.x * span + tick * c.speed) % span) - w * 0.5;
+        var cy = c.y * skyH;
+        var y0 = Math.max(0, Math.floor(cy - h * 0.7));
+        var y1 = Math.min(skyH - 1, Math.ceil(cy + h * 0.65));
+        var x0 = Math.max(0, Math.floor(cx - w * 0.65));
+        var x1 = Math.min(cols - 1, Math.ceil(cx + w * 0.65));
+        for (var y = y0; y <= y1; y++) {
+            var dy = (y - cy) / h;
+            var baseCut = 1;
+            if (dy > 0.24) {
+                baseCut = Math.max(0, 1 - (dy - 0.24) / 0.22);
+                if (!baseCut) continue;
+            }
+            var t = Math.max(0, Math.min(1, (dy + 0.42) / 0.78));
+            var shade = 0.52 + 0.58 * t;
+            for (var x = x0; x <= x1; x++) {
+                var dx = (x - cx) / w;
+                var empty = 1;
+                for (var p = 0; p < c.puffs.length; p++) {
+                    var puff = c.puffs[p];
+                    var u = (dx - puff[0]) / puff[2];
+                    var v = (dy - puff[1]) / puff[3];
+                    var d2 = u * u + v * v;
+                    if (d2 < 1) {
+                        var s = 1 - d2;
+                        empty *= 1 - s * s;
+                    }
+                }
+                var density = (1 - empty) * baseCut;
+                if (density <= 0) continue;
+                var lv = Math.min(0.48, density * c.peak * shade);
+                var byteVal = Math.round(lv * 255);
+                var key = y * cols + x;
+                if (byteVal > cloudLv[key]) cloudLv[key] = byteVal;
+            }
+        }
+    }
+    return cloudLv;
+}
+function welcomeAsciiHtml(lines, levels, clouds, birds) {
+    var rows = lines.length;
+    if (!rows || !levels) return lines ? lines.join("\n") : "";
+    var cols = lines[0].length;
+    var html = new Array(rows);
+    for (var y = 0; y < rows; y++) {
+        var row = lines[y];
+        var out = "";
+        var run = "";
+        var runClass = "";
+        for (var x = 0; x < cols; x++) {
+            var key = y * cols + x;
+            var bird = birds ? birds[key] : "";
+            var cls = "";
+            var ch = row.charAt(x);
+            if (bird) {
+                cls = "welcome-ascii-on";
+                ch = bird;
+            } else {
+                var baseLv = levels[key];
+                var lv = baseLv;
+                if (clouds && baseLv < 56 && clouds[key] > baseLv) {
+                    lv = clouds[key];
+                    ch = welcomeDitherChar(lv / 255, x, y);
+                }
+                var step = welcomeGrayStep(lv / 255);
+                if (step) cls = "welcome-ascii-g" + step;
+            }
+            if (!cls) {
+                if (run) {
+                    out += '<span class="' + runClass + '">' + run + "</span>";
+                    run = "";
+                    runClass = "";
+                }
+                out += ch;
+                continue;
+            }
+            if (cls !== runClass) {
+                if (run)
+                    out += '<span class="' + runClass + '">' + run + "</span>";
+                run = "";
+                runClass = cls;
+            }
+            run += ch;
+        }
+        if (run) out += '<span class="' + runClass + '">' + run + "</span>";
+        html[y] = out;
+    }
+    return html.join("\n");
+}
+function welcomeAsciiFrame(lines, sky, tick) {
+    var rows = lines.length;
+    var cols = lines[0].length;
+    return welcomeAsciiHtml(
+        lines,
+        welcomeAsciiLevels,
+        welcomeAsciiClouds(rows, cols, welcomeAsciiSkyH, tick),
+        welcomeAsciiBirds(lines, sky, tick, cols),
+    );
+}
+function buildWelcomeAscii() {
     var size = welcomeGridSize();
     var cols = size.cols;
     var rows = size.rows;
@@ -548,10 +808,9 @@ function paintWelcomeAscii() {
     var drawC = Math.min(cols, Math.max(1, Math.round((sw * scale) / aspect)));
     var drawR = Math.min(rows, Math.max(1, Math.round(sh * scale)));
     var ox = Math.floor((cols - drawC) / 2);
-    var oy = Math.floor((rows - drawR) / 2);
-    var ramp = WELCOME_RAMP;
-    var levels = ramp.length - 1;
+    var oy = Math.max(0, rows - drawR);
     var lines = new Array(rows);
+    var levels = new Uint8Array(rows * cols);
     for (var y = 0; y < rows; y++) {
         var row = "";
         var sy = -1;
@@ -563,22 +822,72 @@ function paintWelcomeAscii() {
                 var sx = Math.min(sw - 1, Math.floor(((x - ox + 0.5) * sw) / drawC));
                 level = src[sy * sw + sx] / 255;
             }
-            var q = Math.floor(level * levels);
-            var threshold = (WELCOME_BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
-            if (level * levels - q > threshold && q < levels) q++;
-            row += ramp.charAt(q);
+            levels[y * cols + x] = Math.round(level * 255);
+            row += welcomeDitherChar(level, x, y);
         }
         lines[y] = row;
     }
-    byId("welcome-ascii").textContent = lines.join("\n");
+    welcomeAsciiLines = lines;
+    welcomeAsciiLevels = levels;
+    welcomeAsciiSky = welcomeSkyRows(lines);
+    welcomeAsciiSkyH = Math.max(10, Math.round(oy + drawR * 0.68));
 }
-function stopWelcomeAscii() {}
-function freezeWelcomeAscii() {}
+function showWelcomeAsciiStill() {
+    var el = byId("welcome-ascii");
+    if (!el || !welcomeAsciiLines) return;
+    var rows = welcomeAsciiLines.length;
+    var cols = welcomeAsciiLines[0].length;
+    el.innerHTML = welcomeAsciiHtml(
+        welcomeAsciiLines,
+        welcomeAsciiLevels,
+        welcomeAsciiClouds(rows, cols, welcomeAsciiSkyH, 0),
+        null,
+    );
+}
+function paintWelcomeAsciiMotion(tick) {
+    var el = byId("welcome-ascii");
+    if (!el || !welcomeAsciiLines) return;
+    el.innerHTML = welcomeAsciiFrame(
+        welcomeAsciiLines,
+        welcomeAsciiSky,
+        tick,
+    );
+}
+function paintWelcomeAscii() {
+    buildWelcomeAscii();
+    if (welcomeAsciiLive) paintWelcomeAsciiMotion(welcomeAsciiTick);
+    else showWelcomeAsciiStill();
+}
+function stopWelcomeAscii() {
+    if (welcomeAsciiTimer) {
+        clearTimeout(welcomeAsciiTimer);
+        welcomeAsciiTimer = null;
+    }
+    welcomeAsciiLive = false;
+}
+function freezeWelcomeAscii() {
+    stopWelcomeAscii();
+    showWelcomeAsciiStill();
+}
 function startWelcomeAscii() {
+    stopWelcomeAscii();
     paintWelcomeAscii();
     requestAnimationFrame(function () {
-        if (welcomeStep === "title") paintWelcomeAscii();
+        if (welcomeStep === "title" && !welcomeAsciiLive) paintWelcomeAscii();
     });
+    if (MOTION) {
+        welcomeAsciiTick = 0;
+        welcomeAsciiTimer = setTimeout(function welcomeAsciiStep() {
+            if (welcomeStep !== "title" || !MOTION) {
+                freezeWelcomeAscii();
+                return;
+            }
+            welcomeAsciiLive = true;
+            welcomeAsciiTick++;
+            paintWelcomeAsciiMotion(welcomeAsciiTick);
+            welcomeAsciiTimer = setTimeout(welcomeAsciiStep, WELCOME_ASCII_FRAME_MS);
+        }, WELCOME_ASCII_STILL_MS);
+    }
     if (!welcomeResizeBound) {
         welcomeResizeBound = true;
         window.addEventListener("resize", function () {

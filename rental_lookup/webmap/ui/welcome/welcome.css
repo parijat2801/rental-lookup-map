@@ -20,6 +20,30 @@
 .welcome-ascii-on {
     color: var(--text);
 }
+.welcome-ascii-g1 {
+    color: color-mix(in srgb, var(--text) 12%, var(--border-strong));
+}
+.welcome-ascii-g2 {
+    color: color-mix(in srgb, var(--text) 22%, var(--border-strong));
+}
+.welcome-ascii-g3 {
+    color: color-mix(in srgb, var(--text) 32%, var(--border-strong));
+}
+.welcome-ascii-g4 {
+    color: color-mix(in srgb, var(--text) 42%, var(--border-strong));
+}
+.welcome-ascii-g5 {
+    color: color-mix(in srgb, var(--text) 54%, var(--border-strong));
+}
+.welcome-ascii-g6 {
+    color: color-mix(in srgb, var(--text) 66%, var(--border-strong));
+}
+.welcome-ascii-g7 {
+    color: color-mix(in srgb, var(--text) 78%, var(--border-strong));
+}
+.welcome-ascii-g8 {
+    color: color-mix(in srgb, var(--text) 90%, var(--border-strong));
+}
 .welcome-dialog {
     position: relative;
     display: flex;
@@ -39,7 +63,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 4px 36px 32px;
+    padding: 22px 36px 32px;
 }
 .welcome-panels {
     display: grid;
@@ -77,6 +101,15 @@
     font-size: 48px;
     font-weight: 700;
     letter-spacing: -0.045em;
+}
+.welcome-app-in {
+    font-family: "Snell Roundhand", "Pinyon Script", "Apple Chancery", cursive;
+    font-size: 1.3em;
+    font-weight: 400;
+    font-style: normal;
+    line-height: 0.8;
+    letter-spacing: 0;
+    margin-right: 0.05em;
 }
 .welcome-app-place {
     font-size: 28px;
